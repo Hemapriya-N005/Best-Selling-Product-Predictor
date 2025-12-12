@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="hero-section">
+    <div class="container text-center">
+        <h1 class="display-4 fw-bold">Best Selling Product Predictor</h1>
+        <p class="lead">Powered by Apache Spark and Machine Learning</p>
+        <p>Data-driven insights for your business decisions</p>
+    </div>
+</div>
+
+<div class="container">
+    <!-- Features Section -->
+    <div class="row mb-5">
+        <div class="col-md-4 text-center">
+            <div class="feature-icon text-primary">
+                <i class="fas fa-fire"></i>
+            </div>
+            <h3>Top Products</h3>
+            <p>Identify your best-selling products based on revenue and quantity</p>
+        </div>
+        <div class="col-md-4 text-center">
+            <div class="feature-icon text-success">
+                <i class="fas fa-chart-line"></i>
+            </div>
+            <h3>Trend Analysis</h3>
+            <p>Predict future trends with advanced time-series analysis</p>
+        </div>
+        <div class="col-md-4 text-center">
+            <div class="feature-icon text-info">
+                <i class="fas fa-bolt"></i>
+            </div>
+            <h3>Real-time Insights</h3>
+            <p>Get actionable insights powered by Apache Spark</p>
+        </div>
+    </div>
+
+    <!-- Dashboard Section -->
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-crown"></i> Top Best Selling Products</h4>
+                </div>
+                <div class="card-body">
+                    <canvas id="bestSellingChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-4">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h4 class="mb-0"><i class="fas fa-arrow-trend-up"></i> Trending Products</h4>
+                </div>
+                <div class="card-body">
+                    <canvas id="trendingChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h4 class="mb-0"><i class="fas fa-lightbulb"></i> Business Insights</h4>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="text-center p-3">
+                                <h1 class="display-4 text-primary" id="totalProducts">0</h1>
+                                <p class="lead">Products Analyzed</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-center p-3">
+                                <h1 class="display-4 text-success" id="topRevenue">0</h1>
+                                <p class="lead">Top Revenue (₹)</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-center p-3">
+                                <h1 class="display-4 text-info" id="highestGrowth">0%</h1>
+                                <p class="lead">Highest Growth Rate</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Fetch data from API
+    async function fetchData() {
+        try {
+            const bestSellingResponse = await fetch('/api/best_selling');
+            const bestSellingData = await bestSellingResponse.json();
+            
+            const trendingResponse = await fetch('/api/trending');
+            const trendingData = await trendingResponse.json();
+            
+            // Update charts
+            updateBestSellingChart(bestSellingData);
+            updateTrendingChart(trendingData);
+            
+            // Update stats
+            updateStats(bestSellingData, trendingData);
+        } catch (error) {
+            console.error('Error fetching data:', error);
+        }
+    }
+    
+    // Update best selling chart
+    function updateBestSellingChart(data) {
+        const ctx = document.getElementById('bestSellingChart').getContext('2d');
+        const productNames = data.slice(0, 10).map(item => item.product_name || item.product_id);
+        // Use INR values if available, otherwise fallback to USD
+        const revenues = data.slice(0, 10).map(item => 
+            item.total_revenue_inr !== undefined ? item.total_revenue_inr : item.total_revenue);
+        
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: productNames,
+                datasets: [{
+                    label: 'Total Revenue (₹)',
+                    data: revenues,
+                    backgroundColor: 'rgba(13, 110, 253, 0.7)',
+                    borderColor: 'rgba(13, 110, 253, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                // Format as Indian Rupees
+                                return '₹' + value.toLocaleString('en-IN');
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    // Update trending chart
+    function updateTrendingChart(data) {
+        const ctx = document.getElementById('trendingChart').getContext('2d');
+        const productNames = data.slice(0, 10).map(item => item.product_name || item.product_id);
+        const growthRates = data.slice(0, 10).map(item => item.trend_growth);
+        
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: productNames,
+                datasets: [{
+                    label: 'Growth Rate (%)',
+                    data: growthRates,
+                    backgroundColor: 'rgba(25, 135, 84, 0.7)',
+                    borderColor: 'rgba(25, 135, 84, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return value.toFixed(1) + '%';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    // Update statistics
+    function updateStats(bestSellingData, trendingData) {
+        const totalProducts = bestSellingData.length;
+        // Use INR values if available, otherwise fallback to USD
+        const topRevenue = bestSellingData.length > 0 ? 
+            (bestSellingData[0].total_revenue_inr !== undefined ? 
+                bestSellingData[0].total_revenue_inr : 
+                bestSellingData[0].total_revenue) : 0;
+        const highestGrowth = trendingData.length > 0 ? trendingData[0].trend_growth : 0;
+        
+        document.getElementById('totalProducts').textContent = totalProducts;
+        document.getElementById('topRevenue').textContent = '₹' + Math.round(topRevenue).toLocaleString('en-IN');
+        document.getElementById('highestGrowth').textContent = highestGrowth.toFixed(1) + '%';
+    }
+    
+    // Initialize data when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        fetchData();
+    });
+</script>
+{% endblock %}
